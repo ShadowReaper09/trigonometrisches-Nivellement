@@ -556,7 +556,13 @@ $('#delp').addEventListener('click', () => {
 
 /* ---------- Export ---------- */
 const fileName = ext => (P().name || 'trig-nivellement').replace(/[^\wäöüÄÖÜß\- ]+/g, '').trim().replace(/\s+/g, '_') + '.' + ext;
+let dl = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { dl = x; }, () => {});
 function download(name, text, type) {
+  if (dl) {
+    dl.save({filename: name, data: text}).then(() => toast('Datei gespeichert'), e => { if (e?.code !== 'declined') toast('Speichern hier nicht möglich – „CSV kopieren“ nutzen'); });
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], {type}));
   a.download = name;
