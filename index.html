@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trigonometrisches Nivellement</title>
+<meta name="claude:search" content="Digitales Feldbuch für das trigonometrische Nivellement: Zenitwinkel in zwei Lagen, Strecken und Zielhöhen direkt eintragen, die App rechnet Indexfehler, Höhenunterschiede mit Erdkrümmung und Refraktion, den Schlussfehler und die ausgeglichenen Höhen. Tabellarisches Messprotokoll mit Höhenprofil, Export als CSV und JSON, Druckansicht.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e9e9f2);--mute:light-dark(#5d6170,#9a9db0);
+--line:light-dark(#d9dbe3,#2a2d42);--soft:light-dark(#f3f4f8,#161827);--field:light-dark(#ffffff,#10121f);
+--blue:light-dark(#1d2bd8,#7f8bff);--band:light-dark(#1d2bd8,#151a6e);--red:light-dark(#d22b1f,#ff6b5e);--ok:light-dark(#11734b,#5fd39f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+header{background:var(--band);color:#fff;padding:20px 16px 18px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+header p{margin:6px 0 0;opacity:.85;font-size:15px}
+h2{font-size:24px;line-height:1.15;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,.file{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+header button,header select,header .file{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+header select option{color:#14110f;background:#fff}
+.file{display:inline-flex;align-items:center}.file input{display:none}
+button.main{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.del{color:var(--red)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px 16px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+label.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px}
+label.chk input{width:22px;height:22px}
+input{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);width:100%}
+input:focus{border-color:var(--blue)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.card{background:var(--soft);border-radius:12px;padding:16px}
+.card h3{margin:0 0 10px;font-size:17px}
+details summary{cursor:pointer;font-weight:600;font-size:17px;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:'▸';color:var(--blue);transition:transform .15s}details[open] summary::before{transform:rotate(90deg)}
+@media(prefers-reduced-motion:reduce){details summary::before{transition:none}}
+.sample{background:var(--soft);border-left:4px solid var(--red);padding:8px 12px;margin:0 0 12px;font-size:15px}
+/* Feldbuch */
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600;vertical-align:bottom;background:var(--bg)}
+#fb{min-width:1180px}
+#fb input{min-height:40px;padding:4px 8px;text-align:right;width:100%}
+#fb td.pt input{text-align:left}
+#fb col.w-pt{width:120px}#fb col.w-n{width:100px}#fb col.w-z{width:116px}
+#fb tbody{border-top:3px solid var(--ink)}
+#fb tbody:first-of-type{border-top:0}
+td.nr{text-align:left;vertical-align:top;font-weight:700;font-size:20px;padding-top:10px}
+td.b{text-align:center;font-weight:700;color:var(--blue);width:40px}
+td.o{color:var(--mute)}
+td.dh,td.h{color:var(--ink);font-weight:600}
+td.muted{text-align:left;color:var(--mute);font-size:14px;white-space:normal}
+tr.ctl td{text-align:left;border-bottom:0;padding:6px 6px 12px}
+tr.ctl .bar{gap:6px}
+tr.ctl select,tr.ctl button{min-height:38px;font-size:14px;padding:0 10px}
+tr.ctl input{text-align:left!important;max-width:340px;min-height:38px;font-size:15px}
+.warn{color:var(--red)!important;font-weight:700}
+input.warn{border-color:var(--red)}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0;max-width:70ch}
+/* Auswertung */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:18px}
+.fig{border-left:4px solid var(--blue);padding:4px 0 4px 12px}
+.fig b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.15;font-variant-numeric:tabular-nums}
+.fig span{font-size:14px;color:var(--mute)}
+.fig.bad{border-color:var(--red)}.fig.bad b{color:var(--red)}
+.fig.good{border-color:var(--ok)}.fig.good b{color:var(--ok)}
+#prof{width:100%;height:240px;display:block;margin:6px 0 18px;background:var(--soft);border-radius:12px}
+#res td:first-child,#res th:first-child{text-align:left}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
+#toast.on{display:flex}
+#toast button{background:transparent;color:inherit;border-color:currentColor}
+.store{font-size:13px;opacity:.85}
+footer{padding:24px 0 60px;font-size:14px;color:var(--mute)}
+footer p{max-width:80ch}
+@media print{
+ header{background:none;color:#000;padding:0 0 8px}header .bar,tr.ctl,#add,.noprint,#toast{display:none!important}
+ section{padding:10px 0;break-inside:avoid-page}#fb{min-width:0;font-size:11px}
+ input{border:0;padding:0;min-height:0;background:none}#prof{height:180px}
+ details{display:block}details>*{display:block}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div>
+   <h1>Trigonometrisches Nivellement</h1>
+   <p>Feldbuch und Auswertung · <span class="store" id="store">wird gespeichert …</span></p>
+  </div>
+  <div class="bar">
+   <select id="proj" aria-label="Projekt wählen"></select>
+   <button id="new">Neues Projekt</button>
+   <button id="dup">Kopieren</button>
+   <button id="delp">Löschen</button>
+  </div>
+ </div>
+</header>
+
+<main class="wrap">
+ <section>
+  <details id="metaBox">
+   <summary>Projektangaben</summary>
+   <div class="grid" style="margin-top:10px">
+    <label>Projektname<input data-p="name"></label>
+    <label>Datum<input type="date" data-p="meta.datum"></label>
+    <label>Ort / Messgebiet<input data-p="meta.ort"></label>
+    <label>Beobachter<input data-p="meta.beob"></label>
+    <label>Instrument<input data-p="meta.instr"></label>
+    <label>Wetter<input data-p="meta.wetter"></label>
+    <label>Temperatur [°C]<input data-p="meta.temp" inputmode="decimal"></label>
+   </div>
+  </details>
+ </section>
+
+ <section>
+  <div class="cards">
+   <div class="card">
+    <h3>Anschluss und Abschluss</h3>
+    <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+     <label>Anschlusspunkt<input data-p="start.pt" placeholder="z. B. HP 101"></label>
+     <label>Höhe [m]<input data-p="start.H" inputmode="decimal" placeholder="0,000"></label>
+     <label>Abschlusspunkt<input data-p="end.pt" placeholder="leer = offener Zug"></label>
+     <label>Höhe [m]<input data-p="end.H" inputmode="decimal" placeholder="optional"></label>
+    </div>
+   </div>
+   <div class="card">
+    <h3>Rechenparameter</h3>
+    <div class="grid">
+     <label>Winkeleinheit
+      <select data-p="set.unit"><option value="gon">gon (400)</option><option value="deg">Grad (360)</option></select></label>
+     <label>Gemessene Strecke
+      <select data-p="set.dist"><option value="s">Schrägstrecke s</option><option value="e">Horizontalstrecke e</option></select></label>
+     <label>Refraktionskoeff. k<input data-p="set.k" inputmode="decimal"></label>
+     <label>Erdradius R [m]<input data-p="set.R" inputmode="decimal"></label>
+     <label>Toleranz [mm/√km]<input data-p="set.tol" inputmode="decimal"></label>
+     <label class="chk"><input type="checkbox" data-p="set.curv"> Erdkrümmung und Refraktion</label>
+    </div>
+   </div>
+  </div>
+ </section>
+
+ <section id="book">
+  <h2>Feldbuch</h2>
+  <p class="sample" id="sampleNote" hidden>Beispieldaten zum Ausprobieren. Für eine echte Messung: <b>Neues Projekt</b>.</p>
+  <div class="scroll">
+   <table id="fb">
+    <colgroup><col style="width:56px"><col><col class="w-pt"><col class="w-n"><col class="w-z"><col class="w-z"><col class="w-n"><col span="7"></colgroup>
+    <thead><tr>
+     <th style="text-align:left">Nr.</th><th>Blick</th><th style="text-align:left">Zielpunkt</th><th>Zielhöhe t [m]</th>
+     <th>z Lage I [<span class="u">gon</span>]</th><th>z Lage II [<span class="u">gon</span>]</th><th id="dHead">s [m]</th>
+     <th>z red. [<span class="u">gon</span>]</th><th>Index [<span id="iu">mgon</span>]</th><th>e [m]</th><th>K [mm]</th><th>h [m]</th><th>Δh [m]</th><th>Höhe [m]</th>
+    </tr></thead>
+   </table>
+  </div>
+  <div class="bar" style="margin-top:14px">
+   <button class="main" id="add">+ Aufstellung</button>
+  </div>
+  <p class="hint">Eingabe mit Komma oder Punkt. <b>Enter</b> springt ins nächste Feld, im letzten Feld wird eine neue Aufstellung angelegt.
+   Wird nur Lage I gemessen, rechnet die App ohne Indexkorrektur. Bei „über Punkt“ steht das Instrument auf dem Rückblickpunkt, statt des Rückblicks wird die Instrumentenhöhe i eingetragen.</p>
+ </section>
+
+ <section id="out">
+  <h2>Auswertung</h2>
+  <div class="figs" id="figs"></div>
+  <svg id="prof" role="img" aria-label="Höhenprofil des Zuges"></svg>
+  <div class="scroll">
+   <table id="res">
+    <thead><tr><th>Punkt</th><th>Strecke L [m]</th><th>Δh gemessen [m]</th><th>v [mm]</th><th>Δh ausgeglichen [m]</th><th>Höhe [m]</th></tr></thead>
+    <tbody></tbody>
+   </table>
+  </div>
+ </section>
+
+ <section class="noprint">
+  <h2>Daten</h2>
+  <div class="bar">
+   <button id="csv">CSV herunterladen</button>
+   <button id="csvc">CSV kopieren</button>
+   <button id="json">Projekt sichern (JSON)</button>
+   <label class="file">Projekt laden (JSON)<input type="file" id="imp" accept=".json,application/json"></label>
+   <button id="print">Drucken / PDF</button>
+  </div>
+  <p class="hint">Alle Eingaben werden bei jeder Änderung im Browser dieses Geräts gespeichert. Sichere das Projekt nach der Messung zusätzlich als JSON, damit es nicht verloren geht, wenn der Browserspeicher geleert wird.</p>
+ </section>
+
+ <footer>
+  <p><b>Formeln.</b> z = z<sub>I</sub> + v mit Indexfehler v = (400 gon − z<sub>I</sub> − z<sub>II</sub>) / 2.
+  e = s · sin z, h = s · cos z + K − t (bei Horizontalstrecke h = e · cot z + K − t), K = (1 − k) · e² / (2R).
+  Aus der Mitte: Δh = h<sub>V</sub> − h<sub>R</sub>. Über Punkt: Δh = h<sub>V</sub> + i.
+  Widerspruch w = H<sub>Abschluss</sub> − (H<sub>Anschluss</sub> + ΣΔh), verteilt proportional zur Strecke L = e<sub>R</sub> + e<sub>V</sub>.
+  Zulässig: Toleranz · √(ΣL in km).</p>
+ </footer>
+</main>
+
+<div id="toast" role="status"><span id="tmsg"></span><button id="undo">Rückgängig</button></div>
+
+<script>
+{
+const KEY = 'trigniv.v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const num = v => { v = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'); return v === '' ? NaN : Number(v); };
+const angle = (v, unit) => {
+  v = String(v ?? '').trim();
+  if (!v) return NaN;
+  if (unit === 'deg' && /[\s°'"]/.test(v)) {
+    const p = v.replace(/[°'"]/g, ' ').trim().split(/\s+/).map(num);
+    if (p.some(isNaN)) return NaN;
+    return p[0] + (p[1] || 0) / 60 + (p[2] || 0) / 3600;
+  }
+  return num(v);
+};
+const f = (x, d) => Number.isFinite(x) ? x.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false}) : '—';
+const fs = (x, d) => Number.isFinite(x) ? (x > 0 ? '+' : '') + f(x, d) : '—';
+
+/* ---------- Daten ---------- */
+const sight = (o = {}) => ({pt: '', t: '', z1: '', z2: '', s: '', ...o});
+const station = (prev, o = {}) => ({id: uid(), type: 'mitte', i: '', note: '',
+  R: sight({pt: prev ? prev.V.pt : '', t: prev ? prev.V.t : ''}), V: sight(), ...o});
+const project = (name, o = {}) => ({id: uid(), name,
+  meta: {datum: today(), ort: '', beob: '', instr: '', wetter: '', temp: ''},
+  set: {unit: 'gon', dist: 's', k: '0,13', R: '6380000', tol: '20', curv: true},
+  start: {pt: '', H: ''}, end: {pt: '', H: ''}, st: [station()], ...o});
+
+const sample = () => project('Beispiel: Höhenzug HP 101 – HP 102', {
+  sample: true,
+  meta: {datum: today(), ort: 'Beispieldaten', beob: '', instr: 'Tachymeter', wetter: 'bedeckt', temp: '8'},
+  start: {pt: 'HP 101', H: '245,312'}, end: {pt: 'HP 102', H: '249,618'},
+  st: [
+    station(null, {R: sight({pt: 'HP 101', t: '1,700', z1: '100,0319', z2: '299,9702', s: '78,400'}),
+                   V: sight({pt: 'W1', t: '1,700', z1: '98,0221', z2: '301,9794', s: '81,239'})}),
+    station(null, {R: sight({pt: 'W1', t: '1,700', z1: '100,5074', z2: '299,4943', s: '92,503'}),
+                   V: sight({pt: 'W2', t: '2,000', z1: '97,9293', z2: '302,0726', s: '88,947'})}),
+    station(null, {R: sight({pt: 'W2', t: '2,000', z1: '98,9293', z2: '301,0728', s: '70,310'}),
+                   V: sight({pt: 'HP 102', t: '1,700', z1: '100,6001', z2: '299,4016', s: '74,603'})}),
+  ]});
+
+let db = null, canStore = true;
+try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { canStore = false; }
+if (!db || !Array.isArray(db.projects) || !db.projects.length) {
+  const s = sample();
+  db = {projects: [s], cur: s.id};
+}
+const P = () => db.projects.find(p => p.id === db.cur) || db.projects[0];
+
+let saveT;
+const save = () => {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); canStore = true; }
+    catch (e) { canStore = false; }
+    $('#store').textContent = canStore ? 'gespeichert ' + new Date().toLocaleTimeString('de-DE') : 'Browserspeicher nicht verfügbar – bitte als JSON sichern';
+  }, 250);
+};
+
+/* ---------- Rechnung ---------- */
+function calcSight(o, S) {
+  const F = S.unit === 'gon' ? 400 : 360;
+  const z1 = angle(o.z1, S.unit), z2 = angle(o.z2, S.unit), s = num(o.s);
+  const t = num(o.t);
+  let z = NaN, v = NaN;
+  if (Number.isFinite(z1) && Number.isFinite(z2)) { v = (F - z1 - z2) / 2; z = z1 + v; }
+  else if (Number.isFinite(z1)) z = z1;
+  else if (Number.isFinite(z2)) z = F - z2;
+  const zr = z * 2 * Math.PI / F;
+  let e, hd;
+  if (S.dist === 's') { e = s * Math.sin(zr); hd = s * Math.cos(zr); }
+  else { e = s; hd = s * Math.cos(zr) / Math.sin(zr); }
+  const K = S.curv ? (1 - S.k) * e * e / (2 * S.R) : 0;
+  const vMax = S.unit === 'gon' ? 0.05 : 0.045; // 50 mgon bzw. 162"
+  return {z, v, e, K, h: hd + K - (Number.isFinite(t) ? t : 0), vBad: Math.abs(v) > vMax};
+}
+
+function compute(p) {
+  const S = {unit: p.set.unit, dist: p.set.dist, k: num(p.set.k), R: num(p.set.R), curv: !!p.set.curv};
+  if (!Number.isFinite(S.k)) S.k = 0.13;
+  if (!(S.R > 0)) S.R = 6380000;
+  const H0 = num(p.start.H), HE = num(p.end.H);
+  let H = H0, prev = p.start.pt.trim();
+  const rows = p.st.map(st => {
+    const over = st.type === 'punkt';
+    const R = over ? {h: -num(st.i), e: 0} : calcSight(st.R, S);
+    const V = calcSight(st.V, S);
+    const dh = V.h - R.h;
+    const L = R.e + V.e;
+    const back = st.R.pt.trim();
+    const r = {R, V, dh, L, HR: H, mismatch: !!(prev && back && back !== prev)};
+    H += dh; r.HV = H;
+    prev = st.V.pt.trim();
+    return r;
+  });
+  const sumL = rows.reduce((a, r) => a + r.L, 0);
+  const sumDh = rows.reduce((a, r) => a + r.dh, 0);
+  const w = HE - (H0 + sumDh);
+  const tol = num(p.set.tol) * Math.sqrt(sumL / 1000) / 1000;
+  let Ha = H0;
+  rows.forEach(r => {
+    r.v = Number.isFinite(w) && sumL > 0 ? w * r.L / sumL : NaN;
+    r.dha = r.dh + (Number.isFinite(r.v) ? r.v : 0);
+    Ha += r.dha; r.Ha = Ha;
+  });
+  const last = p.st.at(-1);
+  const endMismatch = !!(p.end.pt.trim() && last && last.V.pt.trim() && last.V.pt.trim() !== p.end.pt.trim());
+  return {S, rows, sumL, sumDh, H0, HE, w, tol, endMismatch};
+}
+
+/* ---------- Darstellung Feldbuch ---------- */
+const inp = (sid, fld, val, o = {}) =>
+  `<input data-s="${sid}" data-f="${fld}" value="${esc(val)}" ${o.text ? 'autocapitalize="characters"' : 'inputmode="decimal"'} placeholder="${o.ph || ''}" aria-label="${o.lab || fld}">`;
+const outs = (sid, b) => ['z', 'v', 'e', 'K', 'h'].map(k => `<td class="o" data-o="${sid}:${b}:${k}"></td>`).join('');
+
+function renderBook() {
+  const p = P();
+  const u = p.set.unit === 'gon' ? 'gon' : '°';
+  document.querySelectorAll('#fb .u').forEach(x => x.textContent = u);
+  $('#iu').textContent = p.set.unit === 'gon' ? 'mgon' : '″';
+  $('#dHead').textContent = p.set.dist === 's' ? 's [m]' : 'e [m]';
+  document.querySelectorAll('#fb tbody').forEach(b => b.remove());
+  const html = p.st.map((st, i) => {
+    const id = st.id, over = st.type === 'punkt';
+    const rRow = over
+      ? `<td class="b" title="Standpunkt">Stp</td><td class="pt">${inp(id, 'R.pt', st.R.pt, {text: 1, ph: 'Standpunkt', lab: 'Standpunkt'})}</td>
+         <td>${inp(id, 'i', st.i, {ph: 'i', lab: 'Instrumentenhöhe i'})}</td>
+         <td class="muted" colspan="8">Instrument über Punkt · Instrumentenhöhe i</td>`
+      : `<td class="b">R</td><td class="pt">${inp(id, 'R.pt', st.R.pt, {text: 1, ph: 'Punkt', lab: 'Rückblick Punkt'})}</td>
+         <td>${inp(id, 'R.t', st.R.t, {ph: '0,000', lab: 'Rückblick Zielhöhe'})}</td>
+         <td>${inp(id, 'R.z1', st.R.z1, {lab: 'Rückblick Lage I'})}</td><td>${inp(id, 'R.z2', st.R.z2, {lab: 'Rückblick Lage II'})}</td>
+         <td>${inp(id, 'R.s', st.R.s, {lab: 'Rückblick Strecke'})}</td>${outs(id, 'R')}`;
+    return `<tbody data-id="${id}">
+      <tr><td class="nr" rowspan="3">${i + 1}</td>${rRow}<td></td><td class="h" data-o="${id}:HR"></td></tr>
+      <tr><td class="b">V</td><td class="pt">${inp(id, 'V.pt', st.V.pt, {text: 1, ph: 'Punkt', lab: 'Vorblick Punkt'})}</td>
+         <td>${inp(id, 'V.t', st.V.t, {ph: '0,000', lab: 'Vorblick Zielhöhe'})}</td>
+         <td>${inp(id, 'V.z1', st.V.z1, {lab: 'Vorblick Lage I'})}</td><td>${inp(id, 'V.z2', st.V.z2, {lab: 'Vorblick Lage II'})}</td>
+         <td>${inp(id, 'V.s', st.V.s, {lab: 'Vorblick Strecke'})}</td>${outs(id, 'V')}
+         <td class="dh" data-o="${id}:dh"></td><td class="h" data-o="${id}:HV"></td></tr>
+      <tr class="ctl"><td colspan="13"><div class="bar">
+        <select data-s="${id}" data-f="type" aria-label="Aufstellungsart">
+          <option value="mitte"${over ? '' : ' selected'}>aus der Mitte</option>
+          <option value="punkt"${over ? ' selected' : ''}>über Punkt (mit i)</option></select>
+        <input data-s="${id}" data-f="note" value="${esc(st.note)}" placeholder="Bemerkung" aria-label="Bemerkung">
+        <button data-act="up" data-id="${id}" aria-label="Nach oben"${i ? '' : ' disabled'}>↑</button>
+        <button data-act="down" data-id="${id}" aria-label="Nach unten"${i < p.st.length - 1 ? '' : ' disabled'}>↓</button>
+        <button data-act="ins" data-id="${id}">Einfügen danach</button>
+        <button data-act="del" data-id="${id}" class="del">Löschen</button>
+      </div></td></tr></tbody>`;
+  }).join('');
+  $('#fb').insertAdjacentHTML('beforeend', html);
+  update();
+}
+
+function setOut(key, text, cls) {
+  const el = document.querySelector(`[data-o="${key}"]`);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('warn', !!cls);
+}
+
+function update() {
+  const p = P(), c = compute(p);
+  const iuf = p.set.unit === 'gon' ? 1000 : 3600;
+  p.st.forEach((st, i) => {
+    const r = c.rows[i], id = st.id;
+    for (const b of st.type === 'punkt' ? ['V'] : ['R', 'V']) {
+      const s = r[b];
+      setOut(`${id}:${b}:z`, f(s.z, 4));
+      setOut(`${id}:${b}:v`, f(s.v * iuf, 1), s.vBad);
+      setOut(`${id}:${b}:e`, f(s.e, 3));
+      setOut(`${id}:${b}:K`, f(s.K * 1000, 1));
+      setOut(`${id}:${b}:h`, fs(s.h, 4));
+    }
+    setOut(`${id}:dh`, fs(r.dh, 4));
+    setOut(`${id}:HR`, f(r.HR, 4));
+    setOut(`${id}:HV`, f(r.HV, 4));
+    const ri = document.querySelector(`[data-s="${id}"][data-f="R.pt"]`);
+    if (ri) { ri.classList.toggle('warn', r.mismatch); ri.title = r.mismatch ? 'Weicht vom vorherigen Vorblickpunkt ab' : ''; }
+    ['R', 'V'].forEach(b => {
+      const s = r[b];
+      if (s && s.vBad) ['z1', 'z2'].forEach(k => document.querySelector(`[data-s="${id}"][data-f="${b}.${k}"]`)?.classList.add('warn'));
+      else ['z1', 'z2'].forEach(k => document.querySelector(`[data-s="${id}"][data-f="${b}.${k}"]`)?.classList.remove('warn'));
+    });
+  });
+  renderResult(p, c);
+}
+
+/* ---------- Darstellung Auswertung ---------- */
+function renderResult(p, c) {
+  const closed = Number.isFinite(c.w);
+  const ok = closed && Number.isFinite(c.tol) && Math.abs(c.w) <= c.tol;
+  const figs = [
+    [f(c.sumL, 1) + ' m', 'Zuglänge ΣL', ''],
+    [fs(c.sumDh, 4) + ' m', 'Summe Δh gemessen', ''],
+    [closed ? fs(c.w * 1000, 1) + ' mm' : 'offen', closed ? 'Widerspruch w (Soll − Ist)' : 'kein Abschluss angegeben', closed ? (ok ? 'good' : 'bad') : ''],
+    [Number.isFinite(c.tol) && c.sumL > 0 ? '± ' + f(c.tol * 1000, 1) + ' mm' : '—', closed ? (ok ? 'zulässig · eingehalten' : 'zulässig · überschritten') : 'zulässiger Widerspruch', ''],
+  ];
+  $('#figs').innerHTML = figs.map(([v, l, cls]) => `<div class="fig ${cls}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  if (c.endMismatch) $('#figs').insertAdjacentHTML('beforeend', `<div class="fig bad"><b>Achtung</b><span>Letzter Vorblick ist nicht der Abschlusspunkt</span></div>`);
+
+  const H = closed ? 'Ha' : 'HV';
+  const rows = [`<tr><td>${esc(p.start.pt || 'Anschluss')}</td><td></td><td></td><td></td><td></td><td>${f(c.H0, 4)}</td></tr>`]
+    .concat(c.rows.map((r, i) => `<tr><td>${esc(p.st[i].V.pt || '(Nr. ' + (i + 1) + ')')}</td><td>${f(r.L, 2)}</td><td>${fs(r.dh, 4)}</td>
+      <td>${closed ? fs(r.v * 1000, 1) : '—'}</td><td>${closed ? fs(r.dha, 4) : '—'}</td><td><b>${f(r[H], 4)}</b></td></tr>`));
+  rows.push(`<tr><td><b>Summe</b></td><td><b>${f(c.sumL, 2)}</b></td><td><b>${fs(c.sumDh, 4)}</b></td><td><b>${closed ? fs(c.w * 1000, 1) : '—'}</b></td><td><b>${closed ? fs(c.HE - c.H0, 4) : '—'}</b></td><td></td></tr>`);
+  $('#res tbody').innerHTML = rows.join('');
+  drawProfile(p, c, H);
+}
+
+let lastProf = null;
+function drawProfile(p, c, H) {
+  lastProf = [p, c, H];
+  const svg = $('#prof'), W = svg.clientWidth || 600, Ht = svg.clientHeight || 240;
+  let x = 0;
+  const pts = [{x: 0, y: c.H0, n: p.start.pt}].concat(c.rows.map((r, i) => ({x: x += r.L, y: r[H], n: p.st[i].V.pt})))
+    .filter(q => Number.isFinite(q.x) && Number.isFinite(q.y));
+  if (pts.length < 2) {
+    svg.innerHTML = `<text x="${W / 2}" y="${Ht / 2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Höhenprofil erscheint, sobald Anschlusshöhe und Messwerte vorliegen</text>`;
+    return;
+  }
+  const xs = pts.map(q => q.x), ys = pts.map(q => q.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs) || 1;
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const padY = Math.max((y1 - y0) * 0.2, 0.5); y0 -= padY; y1 += padY;
+  const L = 62, Rr = 24, T = 30, B = 30;
+  const sx = v => L + (v - x0) / (x1 - x0 || 1) * (W - L - Rr);
+  const sy = v => T + (y1 - v) / (y1 - y0) * (Ht - T - B);
+  const line = pts.map(q => `${sx(q.x).toFixed(1)},${sy(q.y).toFixed(1)}`).join(' ');
+  const area = `${sx(pts[0].x)},${Ht - B} ${line} ${sx(pts.at(-1).x)},${Ht - B}`;
+  const grid = [y0 + padY, y1 - padY].map(v => `<line x1="${L}" x2="${W - Rr}" y1="${sy(v)}" y2="${sy(v)}" stroke="currentColor" opacity=".15"/>
+    <text x="${L - 8}" y="${sy(v) + 4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${f(v, 2)}</text>`).join('');
+  const dots = pts.map((q, i) => `<circle cx="${sx(q.x)}" cy="${sy(q.y)}" r="5" fill="var(--bg)" stroke="var(--red)" stroke-width="2.5"/>
+    <text x="${sx(q.x)}" y="${sy(q.y) - 11}" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}" font-size="13" font-weight="600" fill="currentColor">${esc(q.n || '')}</text>`).join('');
+  svg.setAttribute('viewBox', `0 0 ${W} ${Ht}`);
+  svg.innerHTML = `<polygon points="${area}" fill="var(--blue)" opacity=".12"/>${grid}
+    <polyline points="${line}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>${dots}
+    <text x="${W - Rr}" y="${Ht - 8}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${f(x1, 0)} m</text>
+    <text x="${L}" y="${Ht - 8}" font-size="12" fill="currentColor" opacity=".7">0 m</text>`;
+}
+const profObs = new ResizeObserver(() => lastProf && drawProfile(...lastProf));
+profObs.observe($('#prof'));
+
+/* ---------- Projektfelder ---------- */
+const getPath = (o, path) => path.split('.').reduce((a, k) => a?.[k], o);
+const setPath = (o, path, v) => { const k = path.split('.'); const last = k.pop(); k.reduce((a, x) => a[x], o)[last] = v; };
+
+function renderProject() {
+  const p = P();
+  $('#proj').innerHTML = db.projects.map(x => `<option value="${x.id}"${x.id === p.id ? ' selected' : ''}>${esc(x.name || 'Ohne Namen')}</option>`).join('');
+  document.querySelectorAll('[data-p]').forEach(el => {
+    const v = getPath(p, el.dataset.p);
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  });
+  $('#metaBox').open = !p.sample && !p.name;
+  $('#sampleNote').hidden = !p.sample;
+  renderBook();
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('input', e => {
+  const el = e.target, p = P();
+  if (el.dataset.p) {
+    setPath(p, el.dataset.p, el.type === 'checkbox' ? el.checked : el.value);
+    if (el.dataset.p === 'name') $('#proj').selectedOptions[0].textContent = el.value || 'Ohne Namen';
+    if (el.dataset.p === 'set.unit' || el.dataset.p === 'set.dist') renderBook(); else update();
+    save();
+  } else if (el.dataset.s) {
+    const st = p.st.find(s => s.id === el.dataset.s);
+    if (!st) return;
+    setPath(st, el.dataset.f, el.value);
+    if (el.dataset.f === 'type') renderBook(); else update();
+    save();
+  }
+});
+
+let undoFn = null, toastT;
+function toast(msg, fn) {
+  undoFn = fn;
+  $('#tmsg').textContent = msg;
+  $('#undo').style.display = fn ? '' : 'none';
+  $('#toast').classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => $('#toast').classList.remove('on'), 6000);
+}
+$('#undo').addEventListener('click', () => { undoFn && undoFn(); undoFn = null; $('#toast').classList.remove('on'); });
+
+function addStation(after) {
+  const p = P();
+  const idx = after == null ? p.st.length - 1 : p.st.findIndex(s => s.id === after);
+  const prev = p.st[idx];
+  const st = station(prev);
+  if (!prev) st.R.pt = p.start.pt;
+  p.st.splice(idx + 1, 0, st);
+  renderBook(); save();
+  const first = document.querySelector(`[data-s="${st.id}"][data-f="${st.R.pt ? 'R.z1' : 'R.pt'}"]`);
+  first?.focus();
+  first?.scrollIntoView({block: 'center', behavior: 'smooth'});
+}
+$('#add').addEventListener('click', () => addStation());
+
+$('#fb').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const p = P(), i = p.st.findIndex(s => s.id === b.dataset.id);
+  if (i < 0) return;
+  const act = b.dataset.act;
+  if (act === 'del') {
+    const [gone] = p.st.splice(i, 1);
+    if (!p.st.length) p.st.push(station());
+    renderBook(); save();
+    toast(`Aufstellung ${i + 1} gelöscht`, () => { if (p.st.length === 1 && !p.st[0].V.pt && !p.st[0].R.pt) p.st.length = 0; p.st.splice(i, 0, gone); renderBook(); save(); });
+  } else if (act === 'up' && i > 0) { [p.st[i - 1], p.st[i]] = [p.st[i], p.st[i - 1]]; renderBook(); save(); }
+  else if (act === 'down' && i < p.st.length - 1) { [p.st[i + 1], p.st[i]] = [p.st[i], p.st[i + 1]]; renderBook(); save(); }
+  else if (act === 'ins') addStation(b.dataset.id);
+});
+
+$('#fb').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll('#fb input')].filter(x => x.dataset.f !== 'note');
+  const i = all.indexOf(e.target);
+  if (i >= 0 && i < all.length - 1) { all[i + 1].focus(); all[i + 1].select(); }
+  else addStation();
+});
+
+$('#proj').addEventListener('change', e => { db.cur = e.target.value; save(); renderProject(); });
+$('#new').addEventListener('click', () => {
+  const old = P(), p = project('');
+  p.set = {...old.set};
+  db.projects.push(p); db.cur = p.id; save(); renderProject();
+  $('#metaBox').open = true;
+  document.querySelector('[data-p=name]').focus();
+});
+$('#dup').addEventListener('click', () => {
+  const p = JSON.parse(JSON.stringify(P()));
+  p.id = uid(); p.name = (p.name || 'Projekt') + ' (Kopie)'; delete p.sample;
+  db.projects.push(p); db.cur = p.id; save(); renderProject();
+  toast('Projekt kopiert');
+});
+$('#delp').addEventListener('click', () => {
+  const i = db.projects.findIndex(x => x.id === db.cur);
+  const [gone] = db.projects.splice(i, 1);
+  if (!db.projects.length) db.projects.push(project('Neues Projekt'));
+  db.cur = db.projects[Math.max(0, i - 1)].id;
+  save(); renderProject();
+  toast(`„${gone.name || 'Projekt'}“ gelöscht`, () => { db.projects.splice(i, 0, gone); db.cur = gone.id; save(); renderProject(); });
+});
+
+/* ---------- Export ---------- */
+const fileName = ext => (P().name || 'trig-nivellement').replace(/[^\wäöüÄÖÜß\- ]+/g, '').trim().replace(/\s+/g, '_') + '.' + ext;
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function csv() {
+  const p = P(), c = compute(p), q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const u = p.set.unit === 'gon' ? 'gon' : 'grad';
+  const L = [
+    ['Projekt', p.name], ['Datum', p.meta.datum], ['Ort', p.meta.ort], ['Beobachter', p.meta.beob], ['Instrument', p.meta.instr],
+    ['Wetter', p.meta.wetter], ['Temperatur', p.meta.temp], ['Anschluss', p.start.pt, p.start.H], ['Abschluss', p.end.pt, p.end.H],
+    ['k', p.set.k, 'R', p.set.R, 'Korrektur', p.set.curv ? 'ja' : 'nein'], [],
+    ['Nr', 'Art', 'Blick', 'Punkt', 'Zielhöhe t / i [m]', `z I [${u}]`, `z II [${u}]`, p.set.dist === 's' ? 's [m]' : 'e [m]',
+     `z red. [${u}]`, 'e [m]', 'K [mm]', 'h [m]', 'dh [m]', 'v [mm]', 'dh ausgegl. [m]', 'Hoehe [m]', 'Bemerkung']];
+  p.st.forEach((st, i) => {
+    const r = c.rows[i], over = st.type === 'punkt';
+    L.push(over ? [i + 1, 'ueber Punkt', 'Stp', st.R.pt, st.i] :
+      [i + 1, 'Mitte', 'R', st.R.pt, st.R.t, st.R.z1, st.R.z2, st.R.s, f(r.R.z, 4), f(r.R.e, 3), f(r.R.K * 1000, 1), f(r.R.h, 4), '', '', '', f(r.HR, 4), st.note]);
+    L.push([i + 1, '', 'V', st.V.pt, st.V.t, st.V.z1, st.V.z2, st.V.s, f(r.V.z, 4), f(r.V.e, 3), f(r.V.K * 1000, 1), f(r.V.h, 4),
+      f(r.dh, 4), Number.isFinite(c.w) ? f(r.v * 1000, 1) : '', Number.isFinite(c.w) ? f(r.dha, 4) : '', f(Number.isFinite(c.w) ? r.Ha : r.HV, 4), over ? st.note : '']);
+  });
+  L.push([], ['Summe L [m]', f(c.sumL, 2)], ['Summe dh [m]', f(c.sumDh, 4)], ['Widerspruch [mm]', f(c.w * 1000, 1)], ['zulaessig [mm]', f(c.tol * 1000, 1)]);
+  return '﻿' + L.map(r => r.map(q).join(';')).join('\r\n');
+}
+$('#csv').addEventListener('click', () => download(fileName('csv'), csv(), 'text/csv;charset=utf-8'));
+$('#csvc').addEventListener('click', () => navigator.clipboard.writeText(csv().slice(1)).then(() => toast('CSV in die Zwischenablage kopiert'), () => toast('Kopieren nicht möglich')));
+$('#json').addEventListener('click', () => download(fileName('json'), JSON.stringify({format: 'trigniv', version: 1, project: P()}, null, 2), 'application/json'));
+$('#imp').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const src = data.project || data;
+    if (!Array.isArray(src.st)) throw new Error('kein Projekt');
+    const base = project('');
+    const p = {...base, ...src, id: uid(), meta: {...base.meta, ...src.meta}, set: {...base.set, ...src.set},
+      start: {...base.start, ...src.start}, end: {...base.end, ...src.end},
+      st: src.st.map(s => ({...station(), ...s, id: uid(), R: sight(s.R), V: sight(s.V)}))};
+    db.projects.push(p); db.cur = p.id; save(); renderProject();
+    toast(`„${p.name || file.name}“ geladen`);
+  } catch (err) { toast('Datei konnte nicht gelesen werden'); }
+});
+$('#print').addEventListener('click', () => { try { window.print(); } catch (e) { toast('Drucken ist hier nicht möglich'); } });
+
+renderProject();
+save();
+}
+</script>
+</body>
+</html>
