@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d2bd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trig. Niv.">
 <title>Trigonometrisches Nivellement</title>
 <meta name="claude:search" content="Digitales Feldbuch für das trigonometrische Nivellement: Zenitwinkel in zwei Lagen, Strecken und Zielhöhen direkt eintragen, die App rechnet Indexfehler, Höhenunterschiede mit Erdkrümmung und Refraktion, den Schlussfehler und die ausgeglichenen Höhen. Tabellarisches Messprotokoll mit Höhenprofil, Export als CSV und JSON, Druckansicht.">
 <style>
@@ -317,6 +321,9 @@ function compute(p) {
     const over = st.type === 'punkt';
     const R = over ? {h: -num(st.i), e: 0} : calcSight(st.R, S);
     const V = calcSight(st.V, S);
+    const has = o => ['z1', 'z2', 's'].some(k => String(o[k] ?? '').trim());
+    if (!has(st.V) && (over ? !String(st.i ?? '').trim() : !has(st.R)))
+      return {R, V, dh: NaN, L: 0, HR: H, HV: NaN, mismatch: false, skip: true};
     const dh = V.h - R.h;
     const L = R.e + V.e;
     const back = st.R.pt.trim();
@@ -325,19 +332,21 @@ function compute(p) {
     prev = st.V.pt.trim();
     return r;
   });
-  const sumL = rows.reduce((a, r) => a + r.L, 0);
-  const sumDh = rows.reduce((a, r) => a + r.dh, 0);
+  const used = rows.filter(r => !r.skip);
+  const sumL = used.reduce((a, r) => a + r.L, 0);
+  const sumDh = used.reduce((a, r) => a + r.dh, 0);
   const w = HE - (H0 + sumDh);
   const tol = num(p.set.tol) * Math.sqrt(sumL / 1000) / 1000;
   let Ha = H0;
   rows.forEach(r => {
+    if (r.skip) { r.v = r.dha = r.Ha = NaN; return; }
     r.v = Number.isFinite(w) && sumL > 0 ? w * r.L / sumL : NaN;
     r.dha = r.dh + (Number.isFinite(r.v) ? r.v : 0);
     Ha += r.dha; r.Ha = Ha;
   });
-  const last = p.st[p.st.length - 1];
+  const last = p.st[rows.map(r => !r.skip).lastIndexOf(true)];
   const endMismatch = !!(p.end.pt.trim() && last && last.V.pt.trim() && last.V.pt.trim() !== p.end.pt.trim());
-  return {S, rows, sumL, sumDh, H0, HE, w, tol, endMismatch};
+  return {S, rows, sumL, sumDh, H0, HE, w, tol, endMismatch, empty: !used.length};
 }
 
 /* ---------- Darstellung Feldbuch ---------- */
@@ -426,11 +435,12 @@ function update() {
 /* ---------- Darstellung Auswertung ---------- */
 function renderResult(p, c) {
   const closed = Number.isFinite(c.w);
+  const open = !String(p.end.H ?? '').trim();
   const ok = closed && Number.isFinite(c.tol) && Math.abs(c.w) <= c.tol;
   const figs = [
     [f(c.sumL, 1) + ' m', 'Zuglänge ΣL', ''],
     [fs(c.sumDh, 4) + ' m', 'Summe Δh gemessen', ''],
-    [closed ? fs(c.w * 1000, 1) + ' mm' : 'offen', closed ? 'Widerspruch w (Soll − Ist)' : 'kein Abschluss angegeben', closed ? (ok ? 'good' : 'bad') : ''],
+    [closed ? fs(c.w * 1000, 1) + ' mm' : open ? 'offen' : 'unvollständig', closed ? 'Widerspruch w (Soll − Ist)' : open ? 'kein Abschluss angegeben' : 'Messwerte oder Höhen fehlen noch', closed ? (ok ? 'good' : 'bad') : ''],
     [Number.isFinite(c.tol) && c.sumL > 0 ? '± ' + f(c.tol * 1000, 1) + ' mm' : '—', closed ? (ok ? 'zulässig · eingehalten' : 'zulässig · überschritten') : 'zulässiger Widerspruch', ''],
   ];
   $('#figs').innerHTML = figs.map(([v, l, cls]) => `<div class="fig ${cls}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
@@ -642,6 +652,7 @@ $('#print').addEventListener('click', () => { try { window.print(); } catch (e) 
 renderProject();
 save();
 $('#nojs').hidden = true;
+try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 }
 </script>
 </body>

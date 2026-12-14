@@ -6,6 +6,14 @@ Digitales Feldbuch mit Auswertung für das trigonometrische Nivellement. Eine ei
 
 `index.html` im Browser öffnen. Alle Eingaben werden bei jeder Änderung im Browserspeicher (localStorage) des Geräts gesichert. Nach der Messung das Projekt zusätzlich als JSON sichern.
 
+## Auf dem Handy (Safari / Chrome)
+
+Die Seite braucht eine echte Webadresse. Eine heruntergeladene Datei öffnet das iPhone nur in der Vorschau, ohne JavaScript; dort wird nichts gerechnet.
+
+- GitHub Pages: Settings → Pages → „Deploy from a branch“, `main`, `/ (root)`. Bei privaten Repositories nur mit bezahltem GitHub-Tarif.
+- Einmal online öffnen, dann in Safari „Teilen → Zum Home-Bildschirm“. Danach startet die App auch ohne Netz (`sw.js` speichert sie zwischen).
+- Achtung: Die Home-Bildschirm-App hat auf dem iPhone einen eigenen Speicher, getrennt von Safari. Immer dieselbe Variante zum Messen benutzen.
+
 ## Was die App kann
 
 - Aufstellungen **aus der Mitte** (Rückblick/Vorblick) oder **über Punkt** (mit Instrumentenhöhe i), auch gemischt
